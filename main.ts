@@ -24,6 +24,25 @@ if (!src) {
   throw new Error("stamp.png not found next to main.ts");
 }
 
+const png = readFileSync(src);
+
+// Validate against the competition gate before writing: a whole PNG,
+// at most 1 MiB and at most 1024x1024. Width and height sit in the
+// IHDR chunk (bytes 16..24), right after the 8-byte PNG signature.
+const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+if (png.length < 24 || signature.some((b, i) => png[i] !== b)) {
+  throw new Error("stamp.png is not a PNG file");
+}
+const width = png.readUInt32BE(16);
+const height = png.readUInt32BE(20);
+if (width > 1024 || height > 1024) {
+  throw new Error(`stamp.png is ${width}x${height}, over the 1024x1024 limit`);
+}
+if (png.length > 1024 * 1024) {
+  throw new Error(`stamp.png is ${png.length} bytes, over the 1 MiB limit`);
+}
+
 const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.png"), readFileSync(src));
+writeFileSync(join(outDir, "entry.png"), png);
+console.log(`entry.png written: ${width}x${height}, ${png.length} bytes`);
